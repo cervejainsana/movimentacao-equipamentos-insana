@@ -93,7 +93,7 @@ footer a:hover{text-decoration:underline;}
 <div id="formView">
 <div class="kicker">Equipamentos</div>
 <h1>Movimentação de Equipamentos</h1>
-<p class="intro">Solicite remanejo de térmicas ou geladeiras, uma térmica ou geladeira nova, ou uma visita técnica. A solicitação passa pela aprovação do gestor antes de seguir para a equipe.</p>
+<p class="intro">Solicite remanejo de térmicas ou geladeiras, uma térmica ou geladeira nova, retirada de geladeira para o CD ou uma visita técnica. A solicitação passa pela aprovação do gestor antes de seguir para a equipe.</p>
 <div class="preview-banner hidden" id="previewBanner">Versão de conferência: o envio ainda não está ligado.</div>
 <div class="err-box" id="errBox"></div>
 
@@ -111,6 +111,7 @@ footer a:hover{text-decoration:underline;}
       <option value="">Selecione o tipo</option>
       <option>Remanejo de Térmicas</option>
       <option>Remanejo de Geladeiras</option>
+      <option>Retirar Geladeira</option>
       <option>Solicitar nova térmica</option>
       <option>Solicitar nova geladeira</option>
       <option>Solicitação de Visita Técnica (Geladeira)</option>
@@ -133,6 +134,13 @@ footer a:hover{text-decoration:underline;}
   <div class="field" data-picker="retirar" data-label="Loja a retirar"></div>
   <div class="arrow"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v16M5 13l7 7 7-7"/></svg></div>
   <div class="field" data-picker="entregar" data-label="Loja a entregar"></div>
+</div>
+
+<div class="card hidden" id="cardRetirada">
+  <h2><span class="n">2</span>Retirada para o CD</h2>
+  <p class="hint">Selecione a loja de onde a geladeira será retirada. O destino será o Centro de Distribuição.</p>
+  <div class="field" data-picker="retirada" data-label="Loja de onde retirar a geladeira"></div>
+  <p class="hint" id="destinoCD"><strong>Destino: CD — Centro de Distribuição</strong></p>
 </div>
 
 <div class="card hidden" id="cardNova">
@@ -474,15 +482,17 @@ f.vendedor.addEventListener("change", () => Object.values(pickers).forEach(p => 
 
 // ---------- campos condicionais ----------
 const tipo = () => f.solicitacao.value;
+const isRetirada = () => tipo() === "Retirar Geladeira";
 const isRemanejo = () => /^Remanejo/.test(tipo());
 const isVisita = () => /Visita/.test(tipo());
 const isNova = () => /^Solicitar nova/i.test(tipo());
 const equipNovo = () => /geladeira/i.test(tipo()) ? "geladeira" : "térmica";
 f.solicitacao.addEventListener("change", () => {
+  $("#cardRetirada").classList.toggle("hidden", !isRetirada());
   $("#cardRemanejo").classList.toggle("hidden", !isRemanejo());
   $("#cardVisita").classList.toggle("hidden", !isVisita());
   $("#cardNova").classList.toggle("hidden", !isNova());
-  const temLoja = isRemanejo() || isVisita() || isNova();
+  const temLoja = isRetirada() || isRemanejo() || isVisita() || isNova();
   $("#nContato").textContent = temLoja ? "3" : "2"; $("#nEmail").textContent = temLoja ? "4" : "3";
   if(isNova()){
     const lbl = `Loja para enviar a ${equipNovo()}`; pickers.nova.label = lbl;
@@ -503,7 +513,7 @@ function validar(){
   if(!f.motivo.value) msgs.push("Selecione o motivo.");
   if(!f.prazo.value) msgs.push("Informe o prazo limite.");
   else if(f.prazo.value < hojeISO()) { f.prazo.classList.add("invalid"); msgs.push("O prazo limite não pode ser uma data passada."); }
-  const need = isRemanejo() ? ["retirar","entregar"] : isVisita() ? ["visita"] : isNova() ? ["nova"] : [];
+  const need = isRetirada() ? ["retirada"] : isRemanejo() ? ["retirar","entregar"] : isVisita() ? ["visita"] : isNova() ? ["nova"] : [];
   need.forEach(k => { if(!pickers[k].value){ pickers[k].inp.classList.add("invalid"); msgs.push(`Escolha a ${pickers[k].label.toLowerCase()}.`); } });
   if(isRemanejo() && pickers.retirar.value && pickers.entregar.value && (pickers.retirar.value === pickers.entregar.value || (onlyDigits(pickers.retirar.value.c) && onlyDigits(pickers.retirar.value.c) === onlyDigits(pickers.entregar.value.c))))
     msgs.push("A loja a retirar e a loja a entregar não podem ser a mesma.");
@@ -520,8 +530,8 @@ f.addEventListener("submit", async ev => {
   showErr("");
   const dados = {
     vendedor: f.vendedor.value, solicitacao: f.solicitacao.value, motivo: f.motivo.value,
-    loja_retirar: isRemanejo() ? lojaPayload(pickers.retirar.value) : null,
-    loja_entregar: isRemanejo() ? lojaPayload(pickers.entregar.value) : isNova() ? lojaPayload(pickers.nova.value) : null,
+    loja_retirar: isRetirada() ? lojaPayload(pickers.retirada.value) : isRemanejo() ? lojaPayload(pickers.retirar.value) : null,
+    loja_entregar: isRetirada() ? {nome:"CD — Centro de Distribuição", razao:"", cnpj:"", endereco:"", carteira:""} : isRemanejo() ? lojaPayload(pickers.entregar.value) : isNova() ? lojaPayload(pickers.nova.value) : null,
     loja_visita: isVisita() ? lojaPayload(pickers.visita.value) : null,
     prazo: f.prazo.value.split("-").reverse().join("/"),
     contato_nome: f.contato_nome.value.trim(), contato_tel: f.contato_tel.value.trim(), observacao: f.observacao.value.trim(),
@@ -564,5 +574,6 @@ carregarLojas();
 </script>
 </body>
 </html>
+
 
 
